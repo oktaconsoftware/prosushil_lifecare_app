@@ -64,3 +64,18 @@ export const medicalShops = pgTable('medical_shops', {
   photoUrl2: text('photo_url_2'),
   isVerified: boolean('is_verified').default(false) 
 });
+
+
+export const sessions = pgTable('sessions', {
+  id: serial('id').primaryKey(),
+
+  userId: integer('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+
+  tokenHash: text('token_hash').notNull().unique(),
+
+  expiresAt: timestamp('expires_at').notNull(),
+
+  createdAt: timestamp('created_at').defaultNow(),
+});
