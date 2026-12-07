@@ -310,14 +310,14 @@ export async function POST(request) {
     });
 
     // HTTP-only persistent session cookie.
-    response.cookies.set('mr_session', sessionToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: Math.floor(SESSION_DURATION / 1000),
-      expires: expiresAt,
-    });
+ response.cookies.set('mr_session', sessionToken, {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'lax',
+  path: '/',
+  maxAge: 8 * 60 * 60,
+  expires: expiresAt
+});
 
     response.headers.set('Cache-Control', 'no-store');
 
