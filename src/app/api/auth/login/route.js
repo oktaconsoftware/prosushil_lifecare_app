@@ -310,13 +310,13 @@ export async function POST(request) {
     });
 
     // HTTP-only persistent session cookie.
- response.cookies.set('mr_session', sessionToken, {
+response.cookies.set('mr_session', sessionToken, {
   httpOnly: true,
   secure: true,
   sameSite: 'lax',
   path: '/',
   maxAge: 8 * 60 * 60,
-  expires: expiresAt
+  expires: expiresAt,
 });
 
     response.headers.set('Cache-Control', 'no-store');

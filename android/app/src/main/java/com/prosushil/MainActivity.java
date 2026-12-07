@@ -5,7 +5,6 @@
 // public class MainActivity extends BridgeActivity {}
 
 
-
 package com.prosushil;
 
 import android.os.Bundle;

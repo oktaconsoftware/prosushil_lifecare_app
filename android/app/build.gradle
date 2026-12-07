@@ -8,8 +8,8 @@ android {
         applicationId "com.prosushil"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-       versionCode 3
-versionName "2.1"
+        versionCode 3
+        versionName "2.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -18,14 +18,14 @@ versionName "2.1"
         }
     }
 
-    signingConfigs {
-        release {
-            storeFile file("D:/Oktacon Projects/prosushil_lifecare_app/prosushil-release.jks")
-            storePassword System.getenv("KEYSTORE_PASSWORD")
-            keyAlias System.getenv("KEY_ALIAS")
-            keyPassword System.getenv("KEY_PASSWORD")
-        }
+signingConfigs {
+    release {
+        storeFile file("D:/Oktacon Projects/prosushil_lifecare_app/prosushil-release.jks")
+        storePassword System.getenv("KEYSTORE_PASSWORD")
+        keyAlias "prosushil"
+        keyPassword System.getenv("KEY_PASSWORD")
     }
+}
 
     buildTypes {
         release {
