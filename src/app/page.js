@@ -1173,12 +1173,18 @@ export default function LoginPage() {
     setErrorMsg('');
     
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ employeeId: username, password }),
-      });
-
+     const response = await fetch('/api/auth/login', {
+  method: 'POST',
+  credentials: 'include',
+  cache: 'no-store',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    employeeId: username,
+    password,
+  }),
+});
       const data = await response.json();
 
       if (!response.ok) throw new Error(data.error || 'Authentication failed');
@@ -1198,29 +1204,32 @@ export default function LoginPage() {
 useEffect(() => {
   let active = true;
 
-  async function checkExistingSession() {
-    try {
-      const response = await fetch('/api/auth/session', {
-        method: 'GET',
-        credentials: 'include',
-        cache: 'no-store',
-      });
+ async function checkExistingSession() {
+  try {
+    const response = await fetch('/api/auth/session', {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: {
+        'Cache-Control': 'no-cache',
+      },
+    });
 
-      if (!response.ok) return;
+    if (!response.ok) return;
 
-      const data = await response.json();
+    const data = await response.json();
 
-      if (!active || !data.authenticated) return;
+    if (!active || !data.authenticated) return;
 
-      if (data.user.role === 'ADMIN') {
-        router.replace('/admin/dashboard');
-      } else {
-        router.replace('/sales/dashboard');
-      }
-    } catch (error) {
-      console.error('Unable to restore session:', error);
+    if (data.user.role === 'ADMIN') {
+      router.replace('/admin/dashboard');
+    } else {
+      router.replace('/sales/dashboard');
     }
+  } catch (error) {
+    console.error('Unable to restore session:', error);
   }
+}
 
   checkExistingSession();
 

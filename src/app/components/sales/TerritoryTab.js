@@ -4,9 +4,9 @@ import { useState, useRef, useMemo, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import Image from 'next/image';
 
-// 🚨 IMPORT CAPACITOR NATIVE PLUGINS!
-import { Capacitor } from '@capacitor/core';
-import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+const FixedCamera = registerPlugin('FixedCamera');;
 import { Geolocation } from '@capacitor/geolocation';
 
 // Highly accurate Haversine distance formula
@@ -304,39 +304,53 @@ export default function TerritoryTab({
 // ─────────────────────────────────────────────────────────────────
   // 🚨 NATIVE CAPACITOR FLOW 
   // ─────────────────────────────────────────────────────────────────
-  const executeNativeCheckIn = async () => {
-    setIsLocating(true);
-    try {
-      // 1. Open Native Android Camera (Auto-requests Camera permissions)
-      const image = await Camera.getPhoto({
-        quality: 70,
-        allowEditing: false,
-        resultType: CameraResultType.DataUrl,
-        source: CameraSource.Camera
-      });
 
-      // 2. Get accurate Native GPS coordinates (Auto-requests Location permissions)
-      const pos = await Geolocation.getCurrentPosition({
-        enableHighAccuracy: true,
-        timeout: 20000,
-        maximumAge: 60000
-      });
+const executeNativeCheckIn = async () => {
+  setIsLocating(true);
 
-      // 3. Send to the processor
-      processWatermarkAndShop(image.dataUrl, pos.coords.latitude, pos.coords.longitude);
+  try {
+    // 1. Open native Android CameraX (fixed 1x zoom, no pinch-to-zoom)
+    const image = await FixedCamera.capture();
 
-    } catch (err) {
-      console.error("Native Capacitor Error:", err);
-      setIsLocating(false);
-      setStep('camera');
-      
-      // Ignore if the user just pressed the back button to close the camera
-      if (err.message && err.message.includes('User cancelled')) return;
-      
-      // 🚨 THIS WILL TELL US EXACTLY WHAT IS WRONG!
-      alert(`System Error: ${err.message || JSON.stringify(err)}`);
+    if (!image?.dataUrl) {
+      throw new Error('Camera did not return an image.');
     }
-  };
+
+    // 2. Get accurate GPS coordinates
+    const pos = await Geolocation.getCurrentPosition({
+      enableHighAccuracy: true,
+      timeout: 20000,
+      maximumAge: 60000
+    });
+
+    // 3. Preserve existing watermark and shop processing
+    await processWatermarkAndShop(
+      image.dataUrl,
+      pos.coords.latitude,
+      pos.coords.longitude
+    );
+
+  } catch (err) {
+    console.error('Native Camera/GPS Error:', err);
+
+    setIsLocating(false);
+    setStep('camera');
+
+    // Ignore camera cancellation
+    if (
+      err.message &&
+      (
+        err.message.includes('cancel') ||
+        err.message.includes('Cancel')
+      )
+    ) {
+      return;
+    }
+
+    alert(`System Error: ${err.message || JSON.stringify(err)}`);
+  }
+};
+
 
   // ─────────────────────────────────────────────────────────────────
   // 🚨 LEGACY WEB FLOW (Fallback for Desktop/Safari Browsers)
