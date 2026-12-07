@@ -19,3 +19,9 @@ SET
 TRUNCATE TABLE visits RESTART IDENTITY CASCADE;
 TRUNCATE TABLE route_assignments RESTART IDENTITY CASCADE;
 TRUNCATE TABLE targets RESTART IDENTITY CASCADE;
+
+
+
+cd android
+.\gradlew.bat clean
+.\gradlew.bat bundleRelease
