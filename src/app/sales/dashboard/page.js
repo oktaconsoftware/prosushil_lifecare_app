@@ -49,8 +49,15 @@ export default function SalesDashboard() {
   const fetchInitialData = useCallback(async () => {
     setIsLoadingRoute(true);
     try {
-      const agentId = localStorage.getItem('employeeId') || 'PL-1043'; 
-      const routeRes = await fetch(`/api/sales/visits?agentId=${agentId}&_t=${Date.now()}`, { cache: 'no-store' });
+    
+      const routeRes = await fetch(
+  `/api/sales/visits?_t=${Date.now()}`,
+  {
+    credentials: 'include',
+    cache: 'no-store'
+  }
+);
+    
       const routeData = await routeRes.json();
       
       // Extract BOTH arrays from the API format

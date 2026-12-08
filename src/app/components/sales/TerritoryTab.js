@@ -425,7 +425,7 @@ export default function TerritoryTab({
 
     setIsSubmitting(true);
     try {
-      const agentId = localStorage.getItem('employeeId') || 'Unknown';
+   
 
       const cashVal = parseFloat(formData.cashAmount) || 0;
       const otherVal = parseFloat(formData.otherAmount) || 0;
@@ -440,25 +440,27 @@ export default function TerritoryTab({
         finalMethod = formData.otherMethod;
       }
 
-      const payload = {
-        agentId: agentId,
-        targetId: selectedShopId,
-        latitude: location?.lat ? String(location.lat) : null,
-        longitude: location?.lng ? String(location.lng) : null,
-        photoUrl: localPhoto || null,
-        photoUrlCrushed: localPhotoCrushed || null,
-        orderAmount: parseFloat(formData.orderAmount) || 0,
-        collectionAmount: totalCollectionVal, 
-        paymentMethod: finalMethod,          
-        remark: formData.remark || ''
-      };
+const payload = {
+  targetId: selectedShopId,
+  latitude: location?.lat != null ? String(location.lat) : null,
+  longitude: location?.lng != null ? String(location.lng) : null,
+  photoUrl: localPhoto || null,
+  photoUrlCrushed: localPhotoCrushed || null,
+  orderAmount: parseFloat(formData.orderAmount) || 0,
+  collectionAmount: totalCollectionVal,
+  paymentMethod: finalMethod,
+  remark: formData.remark || ''
+};
 
-      const response = await fetch('/api/sales/visits', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
+const response = await fetch('/api/sales/visits', {
+  method: 'POST',
+  credentials: 'include',
+  cache: 'no-store',
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify(payload)
+});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Failed to log visit.");
 

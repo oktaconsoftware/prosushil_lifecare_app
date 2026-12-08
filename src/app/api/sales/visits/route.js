@@ -350,8 +350,8 @@
 
 
 export const dynamic = 'force-dynamic'; 
-export const revalidate = 60; 
-
+export const revalidate = 0;
+import { getCurrentUser } from '../../../../lib/auth';
 import { NextResponse } from 'next/server';
 import { db } from '../../../../db';
 import { medicalShops, places, areas, visits } from '../../../../db/schema';
@@ -413,69 +413,200 @@ function getDistance(lat1, lon1, lat2, lon2) {
   return Math.round(R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))));
 }
 
-export async function GET(request) {
+// export async function GET(request) {
+//   try {
+//     const { searchParams } = new URL(request.url);
+//     const agentId = searchParams.get('agentId'); 
+
+//     if (!agentId) return NextResponse.json({ error: 'Missing agent ID' }, { status: 400 });
+
+//     const yesterday = new Date();
+//     yesterday.setHours(yesterday.getHours() - 24);
+
+//     const agentVisits = await db.select({
+//       medicalShopId: visits.medicalShopId,
+//       createdAt: visits.createdAt,
+//       orderAmount: visits.orderAmount,
+//       paymentMethod: visits.paymentMethod
+//     })
+//     .from(visits)
+//     .where(
+//       and(
+//         eq(visits.agentId, agentId),
+//         gte(visits.createdAt, yesterday)
+//       )
+//     )
+//     .orderBy(desc(visits.createdAt)); 
+
+//     const masterAreas = await db.select({ id: areas.id, name: areas.name }).from(areas);
+
+//     const allTargets = await db.select({
+//       id: medicalShops.id,
+//       name: medicalShops.name,
+//       latitude: medicalShops.latitude,
+//       longitude: medicalShops.longitude,
+//       isVerified: medicalShops.isVerified,
+//       placeName: places.name,
+//       areaName: areas.name
+//     })
+//     .from(medicalShops)
+//     .leftJoin(places, eq(medicalShops.placeId, places.id))
+//     .leftJoin(areas, eq(places.areaId, areas.id));
+
+//     const now = new Date();
+
+//     const formattedTargets = allTargets.map((t) => {
+//       const shopVisits = agentVisits.filter(v => String(v.medicalShopId) === String(t.id));
+//       const latestVisit = shopVisits[0]; 
+      
+//       let status = 'PENDING';
+//       let lastVisitedLabel = 'Never Visited';
+//       let todayCollection = 0;
+//       let todayOrder = 0;
+
+//       if (latestVisit && latestVisit.createdAt) {
+//         const vDate = new Date(latestVisit.createdAt);
+//         if (!isNaN(vDate.getTime())) {
+//           const hoursSinceVisit = Math.abs(now - vDate) / (1000 * 60 * 60);
+//           if (hoursSinceVisit < 16) {
+//             status = 'COMPLETED';
+//             const timeString = vDate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+//             lastVisitedLabel = `Visited today at ${timeString}`;
+//             todayCollection = 0; 
+//             todayOrder = Number(latestVisit.orderAmount) || 0;
+//           } else {
+//             const dateString = vDate.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+//             lastVisitedLabel = `Last visited: ${dateString}`;
+//           }
+//         }
+//       }
+
+//       return {
+//         ...t,
+//         latitude: Number(t.latitude),
+//         longitude: Number(t.longitude),
+//         areaName: t.areaName || 'Unassigned Area',
+//         placeName: t.placeName || 'Unassigned Place',
+//         status: status, 
+//         lastVisited: lastVisitedLabel,
+//         Collection: todayCollection,
+//         orderAmount: todayOrder,
+//         paymentMethod: latestVisit?.paymentMethod || 'Cash' 
+//       };
+//     });
+
+//     return NextResponse.json({ targets: formattedTargets, masterAreas: masterAreas }, {
+//       headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' }
+//     });
+//   } catch (error) {
+//     console.error('API Error:', error);
+//     return NextResponse.json({ error: 'Failed to load route plan.' }, { status: 500 });
+//   }
+// }
+
+
+export async function GET() {
   try {
-    const { searchParams } = new URL(request.url);
-    const agentId = searchParams.get('agentId'); 
+    const currentUser = await getCurrentUser();
 
-    if (!agentId) return NextResponse.json({ error: 'Missing agent ID' }, { status: 400 });
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: 'Authentication required. Please log in again.' },
+        {
+          status: 401,
+          headers: { 'Cache-Control': 'private, no-store' }
+        }
+      );
+    }
 
-    const yesterday = new Date();
-    yesterday.setHours(yesterday.getHours() - 24);
+    const agentId = String(currentUser.employeeId || '').trim();
 
-    const agentVisits = await db.select({
-      medicalShopId: visits.medicalShopId,
-      createdAt: visits.createdAt,
-      orderAmount: visits.orderAmount,
-      paymentMethod: visits.paymentMethod
-    })
-    .from(visits)
-    .where(
-      and(
-        eq(visits.agentId, agentId),
-        gte(visits.createdAt, yesterday)
+    if (!agentId) {
+      return NextResponse.json(
+        { error: 'Employee ID is missing from the authenticated account.' },
+        { status: 403 }
+      );
+    }
+
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    const agentVisits = await db
+      .select({
+        medicalShopId: visits.medicalShopId,
+        createdAt: visits.createdAt,
+        orderAmount: visits.orderAmount,
+        paymentMethod: visits.paymentMethod
+      })
+      .from(visits)
+      .where(
+        and(
+          eq(visits.agentId, agentId),
+          gte(visits.createdAt, yesterday)
+        )
       )
-    )
-    .orderBy(desc(visits.createdAt)); 
+      .orderBy(desc(visits.createdAt));
 
-    const masterAreas = await db.select({ id: areas.id, name: areas.name }).from(areas);
+    const masterAreas = await db
+      .select({
+        id: areas.id,
+        name: areas.name
+      })
+      .from(areas);
 
-    const allTargets = await db.select({
-      id: medicalShops.id,
-      name: medicalShops.name,
-      latitude: medicalShops.latitude,
-      longitude: medicalShops.longitude,
-      isVerified: medicalShops.isVerified,
-      placeName: places.name,
-      areaName: areas.name
-    })
-    .from(medicalShops)
-    .leftJoin(places, eq(medicalShops.placeId, places.id))
-    .leftJoin(areas, eq(places.areaId, areas.id));
+    const allTargets = await db
+      .select({
+        id: medicalShops.id,
+        name: medicalShops.name,
+        latitude: medicalShops.latitude,
+        longitude: medicalShops.longitude,
+        isVerified: medicalShops.isVerified,
+        placeName: places.name,
+        areaName: areas.name
+      })
+      .from(medicalShops)
+      .leftJoin(places, eq(medicalShops.placeId, places.id))
+      .leftJoin(areas, eq(places.areaId, areas.id));
 
     const now = new Date();
 
     const formattedTargets = allTargets.map((t) => {
-      const shopVisits = agentVisits.filter(v => String(v.medicalShopId) === String(t.id));
-      const latestVisit = shopVisits[0]; 
-      
+      const shopVisits = agentVisits.filter(
+        v => String(v.medicalShopId) === String(t.id)
+      );
+
+      const latestVisit = shopVisits[0];
+
       let status = 'PENDING';
       let lastVisitedLabel = 'Never Visited';
       let todayCollection = 0;
       let todayOrder = 0;
 
-      if (latestVisit && latestVisit.createdAt) {
-        const vDate = new Date(latestVisit.createdAt);
-        if (!isNaN(vDate.getTime())) {
-          const hoursSinceVisit = Math.abs(now - vDate) / (1000 * 60 * 60);
+      if (latestVisit?.createdAt) {
+        const visitDate = new Date(latestVisit.createdAt);
+
+        if (!isNaN(visitDate.getTime())) {
+          const hoursSinceVisit =
+            Math.abs(now - visitDate) / (1000 * 60 * 60);
+
           if (hoursSinceVisit < 16) {
             status = 'COMPLETED';
-            const timeString = vDate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+
+            const timeString = visitDate.toLocaleTimeString('en-IN', {
+              timeZone: 'Asia/Kolkata',
+              hour: '2-digit',
+              minute: '2-digit'
+            });
+
             lastVisitedLabel = `Visited today at ${timeString}`;
-            todayCollection = 0; 
             todayOrder = Number(latestVisit.orderAmount) || 0;
           } else {
-            const dateString = vDate.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+            const dateString = visitDate.toLocaleDateString('en-IN', {
+              timeZone: 'Asia/Kolkata',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric'
+            });
+
             lastVisitedLabel = `Last visited: ${dateString}`;
           }
         }
@@ -487,160 +618,436 @@ export async function GET(request) {
         longitude: Number(t.longitude),
         areaName: t.areaName || 'Unassigned Area',
         placeName: t.placeName || 'Unassigned Place',
-        status: status, 
+        status,
         lastVisited: lastVisitedLabel,
         Collection: todayCollection,
         orderAmount: todayOrder,
-        paymentMethod: latestVisit?.paymentMethod || 'Cash' 
+        paymentMethod: latestVisit?.paymentMethod || 'Cash'
       };
     });
 
-    return NextResponse.json({ targets: formattedTargets, masterAreas: masterAreas }, {
-      headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' }
-    });
+    return NextResponse.json(
+      {
+        targets: formattedTargets,
+        masterAreas
+      },
+      {
+        headers: {
+          'Cache-Control': 'private, no-store, max-age=0'
+        }
+      }
+    );
+
   } catch (error) {
     console.error('API Error:', error);
-    return NextResponse.json({ error: 'Failed to load route plan.' }, { status: 500 });
+
+    return NextResponse.json(
+      { error: 'Failed to load route plan.' },
+      { status: 500 }
+    );
   }
 }
 
+
+// export async function POST(request) {
+//   try {
+//     const body = await request.json();
+//     const { agentId, targetId, photoUrl, photoUrlCrushed, orderAmount, collectionAmount, remark, latitude, longitude } = body;
+
+//     const finalPaymentMethod = body.paymentMethod || body.paymentType || body.payment_method || 'Cash';
+
+//     if (!agentId || !targetId) return NextResponse.json({ error: 'Agent ID and Target ID are required' }, { status: 400 });
+
+//     if (photoUrl) {
+//       const sizeInMB = (photoUrl.length * 0.75) / (1024 * 1024);
+//       if (sizeInMB > 1.5) {
+//         return NextResponse.json({ 
+//           error: `Image is too large (${sizeInMB.toFixed(1)}MB). The app must compress it before saving.` 
+//         }, { status: 413 });
+//       }
+//     }
+
+//     const cleanTargetId = parseInt(targetId, 10);
+//     if (isNaN(cleanTargetId)) return NextResponse.json({ error: 'Invalid Target ID.' }, { status: 400 });
+
+//     const cleanOrderAmt = parseFloat(orderAmount) || 0;
+//     const cleanCollectionAmt = parseFloat(collectionAmount) || 0;
+
+//  // ─────────────────────────────────────────────────────────
+//     // 🚨 ACTION 0: BULLETPROOF DUPLICATE PREVENTION (1 ENTRY PER DAY)
+//     // ─────────────────────────────────────────────────────────
+//     // Using SQL to ensure checking is strictly tied to IST time
+//     const duplicateCheck = await db.select({ id: visits.id })
+//       .from(visits)
+//       .where(
+//         and(
+//           eq(visits.agentId, String(agentId)),
+//           eq(visits.medicalShopId, cleanTargetId),
+//           // 🚨 CRITICAL FIX: Tell Postgres the timestamp is UTC first, THEN shift to Kolkata time!
+//           sql`DATE(${visits.createdAt} AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') = DATE(NOW() AT TIME ZONE 'Asia/Kolkata')`
+//         )
+//       )
+//       .limit(1);
+
+//     if (duplicateCheck.length > 0) {
+//       return NextResponse.json({ 
+//         error: '🚨 Duplicate Blocked: You have already logged this medical shop today!' 
+//       }, { status: 409 });
+//     }
+//     // ─────────────────────────────────────────────────────────
+//     // CLOUDFLARE R2 UPLOAD INTERCEPTOR
+//     // ─────────────────────────────────────────────────────────
+//     const incomingCrushed = photoUrlCrushed || photoUrl || null;
+//     let finalBaselineUrl = null; 
+//     let finalCrushedUrl = null;
+//     const timestamp = Date.now();
+
+//     if (incomingCrushed && incomingCrushed.length > 1000) {
+//       const filename = `visit_${cleanTargetId}_${timestamp}.jpg`;
+//       finalCrushedUrl = await uploadToR2(incomingCrushed, filename);
+//       finalBaselineUrl = finalCrushedUrl; 
+//     }
+
+//     // ─────────────────────────────────────────────────────────
+//     // ACTION 1: DRIZZLE INSERT (Log the Visit History)
+//     // ─────────────────────────────────────────────────────────
+//     const insertRes = await db.insert(visits).values({
+//       agentId: String(agentId),
+//       medicalShopId: cleanTargetId,
+//       photoUrl: finalBaselineUrl, 
+//       orderAmount: String(cleanOrderAmt),
+//       collectionAmount: String(cleanCollectionAmt),
+//       paymentMethod: finalPaymentMethod, 
+//       remark: remark || '',
+//       latitude: latitude ? String(latitude) : null,
+//       longitude: longitude ? String(longitude) : null
+//     }).returning({ id: visits.id });
+    
+//     const newVisitId = insertRes[0].id;
+
+//     if (latitude && longitude) {
+      
+//       const shopData = await db.select({
+//         savedLat: medicalShops.latitude,
+//         savedLng: medicalShops.longitude,
+//         savedPhotoUrl: medicalShops.photoUrl,
+//         isVerified: medicalShops.isVerified 
+//       })
+//       .from(medicalShops)
+//       .where(eq(medicalShops.id, cleanTargetId))
+//       .limit(1);
+
+//       if (shopData.length > 0) {
+//         const shop = shopData[0];
+
+//         // 🚨 500 METER RADIUS BLOCK
+//         if (shop.savedLat && shop.savedLng && shop.isVerified) {
+//           const distanceToShop = getDistance(latitude, longitude, Number(shop.savedLat), Number(shop.savedLng));
+          
+//           if (distanceToShop > 500) { 
+//             return NextResponse.json({ 
+//               error: `🚨 SERVER BLOCK: You are ${distanceToShop}m away from the verified shop location. (Max 500m)` 
+//             }, { status: 403 });
+//           }
+//         }
+
+//         const isVerified = shop.isVerified === true;
+
+//         if (isVerified) {
+//           // SHOP IS VERIFIED: ONLY UPDATE LATEST PHOTO (photoUrl2)
+//           if (finalCrushedUrl) {
+//             await db.update(medicalShops)
+//               .set({ 
+//                 photoUrl2: finalCrushedUrl 
+//               })
+//               .where(eq(medicalShops.id, cleanTargetId));
+//           }
+//         } else {
+//           // NOT VERIFIED YET: SAVE GPS AND PROTECT ORIGINAL MASTER PHOTO
+//           await db.update(medicalShops)
+//             .set({ 
+//               latitude: String(latitude),
+//               longitude: String(longitude),
+//               // Use saved master photo if it exists, otherwise use current
+//               photoUrl: shop.savedPhotoUrl ? shop.savedPhotoUrl : (finalBaselineUrl || null),  
+//               photoUrl2: finalCrushedUrl || null,
+//             })
+//             .where(eq(medicalShops.id, cleanTargetId));
+//         }
+//       }
+//     }
+
+//     return NextResponse.json({ 
+//       success: true, 
+//       visitId: newVisitId,
+//       Collection: cleanCollectionAmt,
+//       time: new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
+//     }, { status: 200 });
+
+//   } catch (error) {
+//     console.error('Failed to log visit:', error);
+//     return NextResponse.json({ error: error.message || 'Database insertion failed.' }, { status: 500 });
+//   }
+// }
+
+
+
 export async function POST(request) {
   try {
+    // 1. Authenticate employee from HTTP-only session cookie
+    const currentUser = await getCurrentUser();
+
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: 'Your session has expired. Please log in again.' },
+        { status: 401 }
+      );
+    }
+
+    const agentId = String(currentUser.employeeId || '').trim();
+
+    if (!agentId) {
+      return NextResponse.json(
+        { error: 'Employee ID not found in your authenticated account.' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
-    const { agentId, targetId, photoUrl, photoUrlCrushed, orderAmount, collectionAmount, remark, latitude, longitude } = body;
 
-    const finalPaymentMethod = body.paymentMethod || body.paymentType || body.payment_method || 'Cash';
+    const {
+      targetId,
+      photoUrl,
+      photoUrlCrushed,
+      orderAmount,
+      collectionAmount,
+      remark,
+      latitude,
+      longitude
+    } = body;
 
-    if (!agentId || !targetId) return NextResponse.json({ error: 'Agent ID and Target ID are required' }, { status: 400 });
+    const finalPaymentMethod =
+      body.paymentMethod ||
+      body.paymentType ||
+      body.payment_method ||
+      'Cash';
+
+    if (!targetId) {
+      return NextResponse.json(
+        { error: 'Medical shop is required.' },
+        { status: 400 }
+      );
+    }
 
     if (photoUrl) {
       const sizeInMB = (photoUrl.length * 0.75) / (1024 * 1024);
+
       if (sizeInMB > 1.5) {
-        return NextResponse.json({ 
-          error: `Image is too large (${sizeInMB.toFixed(1)}MB). The app must compress it before saving.` 
-        }, { status: 413 });
+        return NextResponse.json(
+          {
+            error: `Image is too large (${sizeInMB.toFixed(1)}MB). Please compress it before saving.`
+          },
+          { status: 413 }
+        );
       }
     }
 
     const cleanTargetId = parseInt(targetId, 10);
-    if (isNaN(cleanTargetId)) return NextResponse.json({ error: 'Invalid Target ID.' }, { status: 400 });
+
+    if (isNaN(cleanTargetId)) {
+      return NextResponse.json(
+        { error: 'Invalid medical shop ID.' },
+        { status: 400 }
+      );
+    }
 
     const cleanOrderAmt = parseFloat(orderAmount) || 0;
     const cleanCollectionAmt = parseFloat(collectionAmount) || 0;
 
- // ─────────────────────────────────────────────────────────
-    // 🚨 ACTION 0: BULLETPROOF DUPLICATE PREVENTION (1 ENTRY PER DAY)
-    // ─────────────────────────────────────────────────────────
-    // Using SQL to ensure checking is strictly tied to IST time
-    const duplicateCheck = await db.select({ id: visits.id })
-      .from(visits)
-      .where(
-        and(
-          eq(visits.agentId, String(agentId)),
-          eq(visits.medicalShopId, cleanTargetId),
-          // 🚨 CRITICAL FIX: Tell Postgres the timestamp is UTC first, THEN shift to Kolkata time!
-          sql`DATE(${visits.createdAt} AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') = DATE(NOW() AT TIME ZONE 'Asia/Kolkata')`
-        )
+    // 2. Validate coordinates before processing
+    const hasCoordinates =
+      latitude !== null &&
+      latitude !== undefined &&
+      latitude !== '' &&
+      longitude !== null &&
+      longitude !== undefined &&
+      longitude !== '';
+
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+
+    if (
+      hasCoordinates &&
+      (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 || lat > 90 ||
+        lng < -180 || lng > 180
       )
-      .limit(1);
-
-    if (duplicateCheck.length > 0) {
-      return NextResponse.json({ 
-        error: '🚨 Duplicate Blocked: You have already logged this medical shop today!' 
-      }, { status: 409 });
-    }
-    // ─────────────────────────────────────────────────────────
-    // CLOUDFLARE R2 UPLOAD INTERCEPTOR
-    // ─────────────────────────────────────────────────────────
-    const incomingCrushed = photoUrlCrushed || photoUrl || null;
-    let finalBaselineUrl = null; 
-    let finalCrushedUrl = null;
-    const timestamp = Date.now();
-
-    if (incomingCrushed && incomingCrushed.length > 1000) {
-      const filename = `visit_${cleanTargetId}_${timestamp}.jpg`;
-      finalCrushedUrl = await uploadToR2(incomingCrushed, filename);
-      finalBaselineUrl = finalCrushedUrl; 
+    ) {
+      return NextResponse.json(
+        { error: 'Invalid GPS coordinates.' },
+        { status: 400 }
+      );
     }
 
-    // ─────────────────────────────────────────────────────────
-    // ACTION 1: DRIZZLE INSERT (Log the Visit History)
-    // ─────────────────────────────────────────────────────────
-    const insertRes = await db.insert(visits).values({
-      agentId: String(agentId),
-      medicalShopId: cleanTargetId,
-      photoUrl: finalBaselineUrl, 
-      orderAmount: String(cleanOrderAmt),
-      collectionAmount: String(cleanCollectionAmt),
-      paymentMethod: finalPaymentMethod, 
-      remark: remark || '',
-      latitude: latitude ? String(latitude) : null,
-      longitude: longitude ? String(longitude) : null
-    }).returning({ id: visits.id });
-    
-    const newVisitId = insertRes[0].id;
-
-    if (latitude && longitude) {
-      
-      const shopData = await db.select({
+    // 3. Get the selected medical shop
+    const shopData = await db
+      .select({
         savedLat: medicalShops.latitude,
         savedLng: medicalShops.longitude,
         savedPhotoUrl: medicalShops.photoUrl,
-        isVerified: medicalShops.isVerified 
+        isVerified: medicalShops.isVerified
       })
       .from(medicalShops)
       .where(eq(medicalShops.id, cleanTargetId))
       .limit(1);
 
-      if (shopData.length > 0) {
-        const shop = shopData[0];
+    if (!shopData.length) {
+      return NextResponse.json(
+        { error: 'Medical shop not found.' },
+        { status: 404 }
+      );
+    }
 
-        // 🚨 500 METER RADIUS BLOCK
-        if (shop.savedLat && shop.savedLng && shop.isVerified) {
-          const distanceToShop = getDistance(latitude, longitude, Number(shop.savedLat), Number(shop.savedLng));
-          
-          if (distanceToShop > 500) { 
-            return NextResponse.json({ 
-              error: `🚨 SERVER BLOCK: You are ${distanceToShop}m away from the verified shop location. (Max 500m)` 
-            }, { status: 403 });
-          }
-        }
+    const shop = shopData[0];
 
-        const isVerified = shop.isVerified === true;
+    // 4. Server-side geofence validation BEFORE inserting the visit
+    if (
+      hasCoordinates &&
+      shop.savedLat &&
+      shop.savedLng &&
+      shop.isVerified
+    ) {
+      const distanceToShop = getDistance(
+        lat,
+        lng,
+        Number(shop.savedLat),
+        Number(shop.savedLng)
+      );
 
-        if (isVerified) {
-          // SHOP IS VERIFIED: ONLY UPDATE LATEST PHOTO (photoUrl2)
-          if (finalCrushedUrl) {
-            await db.update(medicalShops)
-              .set({ 
-                photoUrl2: finalCrushedUrl 
-              })
-              .where(eq(medicalShops.id, cleanTargetId));
-          }
-        } else {
-          // NOT VERIFIED YET: SAVE GPS AND PROTECT ORIGINAL MASTER PHOTO
-          await db.update(medicalShops)
-            .set({ 
-              latitude: String(latitude),
-              longitude: String(longitude),
-              // Use saved master photo if it exists, otherwise use current
-              photoUrl: shop.savedPhotoUrl ? shop.savedPhotoUrl : (finalBaselineUrl || null),  
-              photoUrl2: finalCrushedUrl || null,
-            })
-            .where(eq(medicalShops.id, cleanTargetId));
-        }
+      if (distanceToShop > 500) {
+        return NextResponse.json(
+          {
+            error: `GPS Mismatch: You are ${distanceToShop}m away from the verified shop location. Maximum allowed distance is 500m.`
+          },
+          { status: 403 }
+        );
       }
     }
 
-    return NextResponse.json({ 
-      success: true, 
-      visitId: newVisitId,
-      Collection: cleanCollectionAmt,
-      time: new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
-    }, { status: 200 });
+    // 5. Duplicate validation: employee + shop + IST date
+    const duplicateCheck = await db
+      .select({ id: visits.id })
+      .from(visits)
+      .where(
+        and(
+          eq(visits.agentId, agentId),
+          eq(visits.medicalShopId, cleanTargetId),
+          sql`
+            DATE(
+              ${visits.createdAt}
+              AT TIME ZONE 'UTC'
+              AT TIME ZONE 'Asia/Kolkata'
+            ) = DATE(NOW() AT TIME ZONE 'Asia/Kolkata')
+          `
+        )
+      )
+      .limit(1);
+
+    if (duplicateCheck.length > 0) {
+      return NextResponse.json(
+        {
+          error: 'Duplicate Blocked: You have already logged this medical shop today!'
+        },
+        { status: 409 }
+      );
+    }
+
+    // 6. Upload photo to Cloudflare R2
+    const incomingCrushed = photoUrlCrushed || photoUrl || null;
+
+    let finalBaselineUrl = null;
+    let finalCrushedUrl = null;
+
+    if (incomingCrushed && incomingCrushed.length > 1000) {
+      const filename = `visit_${cleanTargetId}_${Date.now()}.jpg`;
+
+      finalCrushedUrl = await uploadToR2(
+        incomingCrushed,
+        filename
+      );
+
+      finalBaselineUrl = finalCrushedUrl;
+    }
+
+    // 7. Insert visit using authenticated employee ID
+    const insertRes = await db
+      .insert(visits)
+      .values({
+        agentId,
+        medicalShopId: cleanTargetId,
+        photoUrl: finalBaselineUrl,
+        orderAmount: String(cleanOrderAmt),
+        collectionAmount: String(cleanCollectionAmt),
+        paymentMethod: finalPaymentMethod,
+        remark: remark || '',
+        latitude: hasCoordinates ? String(lat) : null,
+        longitude: hasCoordinates ? String(lng) : null
+      })
+      .returning({ id: visits.id });
+
+    const newVisitId = insertRes[0].id;
+
+    // 8. Update medical shop GPS/photo information
+    if (hasCoordinates) {
+      if (shop.isVerified) {
+        if (finalCrushedUrl) {
+          await db
+            .update(medicalShops)
+            .set({
+              photoUrl2: finalCrushedUrl
+            })
+            .where(eq(medicalShops.id, cleanTargetId));
+        }
+      } else {
+        await db
+          .update(medicalShops)
+          .set({
+            latitude: String(lat),
+            longitude: String(lng),
+            photoUrl: shop.savedPhotoUrl
+              ? shop.savedPhotoUrl
+              : finalBaselineUrl,
+            photoUrl2: finalCrushedUrl || null
+          })
+          .where(eq(medicalShops.id, cleanTargetId));
+      }
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        visitId: newVisitId,
+        agentId,
+        Collection: cleanCollectionAmt,
+        time: new Date().toLocaleTimeString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+      },
+      { status: 200 }
+    );
 
   } catch (error) {
     console.error('Failed to log visit:', error);
-    return NextResponse.json({ error: error.message || 'Database insertion failed.' }, { status: 500 });
+
+    return NextResponse.json(
+      {
+        error: error.message || 'Database insertion failed.'
+      },
+      { status: 500 }
+    );
   }
 }
