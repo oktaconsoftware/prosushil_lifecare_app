@@ -48,6 +48,24 @@ export default function TerritoryTab({
   const [localPhotoCrushed, setLocalPhotoCrushed] = useState(null);
   const [isShopDropdownOpen, setIsShopDropdownOpen] = useState(false);
   const [shopSearchQuery, setShopSearchQuery] = useState('');
+
+  const [salesmanName, setSalesmanName] = useState('');
+const [greeting, setGreeting] = useState('Good morning');
+
+function getGreetingIST() {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date())
+  );
+
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+
+  return 'Good evening';
+}
   
   const shopDropdownRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -63,6 +81,38 @@ export default function TerritoryTab({
     otherMethod: 'UPI',
     remark: ''
   });
+
+
+  useEffect(() => {
+  const loadSalesmanDetails = async () => {
+    try {
+      setGreeting(getGreetingIST());
+
+      const response = await fetch('/api/auth/session', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+
+      if (data.authenticated && data.user?.name) {
+        const firstName = data.user.name.trim().split(/\s+/)[0];
+
+        const formattedName =
+          firstName.charAt(0).toUpperCase() + firstName.slice(1);
+
+        setSalesmanName(formattedName);
+      }
+    } catch (error) {
+      console.error('Failed to load salesman details:', error);
+    }
+  };
+
+  loadSalesmanDetails();
+}, []);
 
   useEffect(() => {
     setIsMounted(true);
@@ -498,8 +548,20 @@ const response = await fetch('/api/sales/visits', {
         className="hidden" 
       />
       
+
+
+      
       {/* Floating Header Component */}
       <div ref={dropdownRef} className="sticky top-0 z-30 bg-slate-100 px-5 pt-4 pb-5 rounded-b-xl shadow-md border-b border-white/5 transition-all">
+        {/* PERSONALIZED SALESMAN GREETING */}
+<div className="mb-4">
+
+  <h2 className="text-[16px] font-semibold text-slate-900 tracking-tight mt-1">
+    {greeting}{salesmanName ? `, ${salesmanName}` : ''}
+    <span className="ml-1">👋</span>
+  </h2>
+
+</div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <p className="text-[11px] font-semibold text-slate-400 mb-1.5">
@@ -592,6 +654,7 @@ const response = await fetch('/api/sales/visits', {
           </div>
         )}
       </div>
+
 
      <div className="px-4 pt-5 flex flex-col gap-4 max-w-lg mx-auto">
         
