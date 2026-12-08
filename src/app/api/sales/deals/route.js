@@ -86,6 +86,72 @@
 // }
 
 
+// export const dynamic = 'force-dynamic';
+// export const revalidate = 0;
+
+// import { NextResponse } from 'next/server';
+// import { db } from '../../../../db';
+// import { visits, medicalShops } from '../../../../db/schema';
+// import { eq, and, desc, sql } from 'drizzle-orm';
+
+// export async function GET(request) {
+//   try {
+//     const { searchParams } = new URL(request.url);
+//     const agentId = searchParams.get('agentId');
+//     const dateParam = searchParams.get('date');
+
+//     if (!agentId || !dateParam) {
+//       return NextResponse.json({ error: 'Missing agentId or date' }, { status: 400 });
+//     }
+
+//     // Fetch visits strictly for THIS agent on THIS date (Using Indian Standard Time)
+//     const dailyVisits = await db.select({
+//       visit: visits,
+//       shop: medicalShops
+//     })
+//     .from(visits)
+//     .leftJoin(medicalShops, eq(visits.medicalShopId, medicalShops.id))
+//     .where(
+//       and(
+//         eq(visits.agentId, agentId),
+//         sql`(DATE(${visits.createdAt} AT TIME ZONE 'Asia/Kolkata') = ${dateParam}::date OR DATE(${visits.createdAt}) = ${dateParam}::date)`
+//       )
+//     )
+//     .orderBy(desc(visits.createdAt));
+
+//     // Format the data so the frontend can read it easily
+//     const formattedDeals = dailyVisits.map(row => {
+//       const v = row.visit;
+//       const s = row.shop;
+      
+//       let formattedTime = 'Unknown Time';
+//       if (v.createdAt) {
+//         const d = new Date(v.createdAt);
+//         formattedTime = d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+//       }
+
+//       return {
+//         id: v.id,
+//         shopId: s?.id,
+//         name: s?.name || 'Unknown Shop',
+//         address: s?.address || 'No Address',
+//         orderAmount: Number(v.orderAmount) || 0,
+//         collectionAmount: Number(v.collectionAmount) || 0,
+//         paymentMethod: v.paymentMethod || 'Cash',
+//         time: formattedTime,
+//         status: 'COMPLETED' // All entries in the visits table are completed deals!
+//       };
+//     });
+
+//     return NextResponse.json(formattedDeals);
+//   } catch (error) {
+//     console.error('Deals API Error:', error);
+//     return NextResponse.json({ error: 'Failed to fetch deals' }, { status: 500 });
+//   }
+// }
+
+
+
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -93,59 +159,130 @@ import { NextResponse } from 'next/server';
 import { db } from '../../../../db';
 import { visits, medicalShops } from '../../../../db/schema';
 import { eq, and, desc, sql } from 'drizzle-orm';
+import { getCurrentUser } from '../../../../lib/auth';
 
 export async function GET(request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const agentId = searchParams.get('agentId');
-    const dateParam = searchParams.get('date');
+    // 1. Identify employee from authenticated session
+    const currentUser = await getCurrentUser();
 
-    if (!agentId || !dateParam) {
-      return NextResponse.json({ error: 'Missing agentId or date' }, { status: 400 });
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: 'Session expired. Please log in again.' },
+        {
+          status: 401,
+          headers: { 'Cache-Control': 'private, no-store' }
+        }
+      );
     }
 
-    // Fetch visits strictly for THIS agent on THIS date (Using Indian Standard Time)
-    const dailyVisits = await db.select({
-      visit: visits,
-      shop: medicalShops
-    })
-    .from(visits)
-    .leftJoin(medicalShops, eq(visits.medicalShopId, medicalShops.id))
-    .where(
-      and(
-        eq(visits.agentId, agentId),
-        sql`(DATE(${visits.createdAt} AT TIME ZONE 'Asia/Kolkata') = ${dateParam}::date OR DATE(${visits.createdAt}) = ${dateParam}::date)`
-      )
-    )
-    .orderBy(desc(visits.createdAt));
+    const agentId = String(currentUser.employeeId || '').trim();
 
-    // Format the data so the frontend can read it easily
-    const formattedDeals = dailyVisits.map(row => {
+    if (!agentId) {
+      return NextResponse.json(
+        { error: 'Employee ID is missing from your account.' },
+        { status: 403 }
+      );
+    }
+
+    // 2. Read and validate selected date
+    const { searchParams } = new URL(request.url);
+    const dateParam = searchParams.get('date');
+
+    if (!dateParam || !/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+      return NextResponse.json(
+        { error: 'A valid date is required (YYYY-MM-DD).' },
+        { status: 400 }
+      );
+    }
+
+    const [year, month, day] = dateParam.split('-').map(Number);
+    const checkDate = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+      checkDate.getUTCFullYear() !== year ||
+      checkDate.getUTCMonth() !== month - 1 ||
+      checkDate.getUTCDate() !== day
+    ) {
+      return NextResponse.json(
+        { error: 'Invalid calendar date.' },
+        { status: 400 }
+      );
+    }
+
+    // 3. Fetch visits for the authenticated employee and selected IST date
+    // Uses the same UTC-to-IST conversion as the visits API.
+    const dailyVisits = await db
+      .select({
+        visit: visits,
+        shop: medicalShops
+      })
+      .from(visits)
+      .leftJoin(
+        medicalShops,
+        eq(visits.medicalShopId, medicalShops.id)
+      )
+      .where(
+        and(
+          eq(visits.agentId, agentId),
+          sql`
+            DATE(
+              ${visits.createdAt}
+              AT TIME ZONE 'UTC'
+              AT TIME ZONE 'Asia/Kolkata'
+            ) = ${dateParam}::date
+          `
+        )
+      )
+      .orderBy(desc(visits.createdAt));
+
+    // 4. Format deals for the frontend
+    const formattedDeals = dailyVisits.map((row) => {
       const v = row.visit;
       const s = row.shop;
-      
+
       let formattedTime = 'Unknown Time';
+
       if (v.createdAt) {
         const d = new Date(v.createdAt);
-        formattedTime = d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+
+        if (!isNaN(d.getTime())) {
+          formattedTime = d.toLocaleTimeString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        }
       }
 
       return {
         id: v.id,
-        shopId: s?.id,
+        shopId: s?.id ?? v.medicalShopId,
         name: s?.name || 'Unknown Shop',
         address: s?.address || 'No Address',
         orderAmount: Number(v.orderAmount) || 0,
         collectionAmount: Number(v.collectionAmount) || 0,
         paymentMethod: v.paymentMethod || 'Cash',
         time: formattedTime,
-        status: 'COMPLETED' // All entries in the visits table are completed deals!
+        status: 'COMPLETED'
       };
     });
 
-    return NextResponse.json(formattedDeals);
+    return NextResponse.json(formattedDeals, {
+      headers: {
+        'Cache-Control': 'private, no-store, max-age=0'
+      }
+    });
+
   } catch (error) {
     console.error('Deals API Error:', error);
-    return NextResponse.json({ error: 'Failed to fetch deals' }, { status: 500 });
+
+    return NextResponse.json(
+      { error: 'Failed to fetch deals.' },
+      {
+        status: 500,
+        headers: { 'Cache-Control': 'no-store' }
+      }
+    );
   }
 }

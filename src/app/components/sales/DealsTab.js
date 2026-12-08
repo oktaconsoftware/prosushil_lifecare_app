@@ -557,94 +557,402 @@
 
 
 
+// 'use client';
+// import { useState, useEffect } from 'react';
+
+// // Force the default date to Indian Standard Time (IST)
+// const getTodayIST = () => {
+//   const d = new Date();
+//   const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
+//   return formatter.format(d); // Returns YYYY-MM-DD
+// };
+
+// export default function DealsTab() {
+//   const [isMounted, setIsMounted] = useState(false);
+//   const [routeData, setRouteData] = useState([]);
+//   const [isLoading, setIsLoading] = useState(false);
+  
+//   // 🚨 NEW: State for Date and Agent ID
+//   const [date, setDate] = useState(getTodayIST());
+
+//   // 1. Get the Agent ID on mount
+//   useEffect(() => {
+//     setIsMounted(true);
+//     const savedAgentId = localStorage.getItem('employeeId');
+//     if (savedAgentId) setAgentId(savedAgentId);
+//   }, []);
+
+//   // 🚨 2. FETCH LIVE DATA BY DATE AND AGENT
+//   useEffect(() => {
+//     if (!agentId || !date) return;
+    
+//     const fetchDeals = async () => {
+//       setIsLoading(true);
+//       try {
+//         // Fetch specific to the agent and the selected date!
+//         const res = await fetch(`/api/sales/deals?agentId=${agentId}&date=${date}&t=${Date.now()}`);
+//         if (res.ok) {
+//           const data = await res.json();
+//           setRouteData(data);
+//         }
+//       } catch (err) {
+//         console.error("Failed to load deals", err);
+//       } finally {
+//         setIsLoading(false);
+//       }
+//     };
+
+//     fetchDeals();
+//   }, [agentId, date]); // Auto-re-fetches if they change the date!
+
+//   // 3. Process the Data
+//   const completedDeals = routeData; // Everything fetched is a completed visit
+//   const completedCount = completedDeals.length;
+  
+//   const totalPipeline = completedDeals.reduce((sum, shop) => sum + (shop.orderAmount || 0), 0);
+//   const totalCollection = completedDeals.reduce((sum, shop) => sum + (shop.collectionAmount || 0), 0);
+
+//   // Group Payments Dynamically
+//   const paymentBreakdown = completedDeals.reduce((acc, shop) => {
+//     const amt = shop.collectionAmount || 0;
+//     if (amt > 0) {
+//       const method = shop.paymentMethod || 'Unknown';
+//       if (!acc[method]) acc[method] = 0;
+//       acc[method] += amt;
+//     }
+//     return acc;
+//   }, {});
+
+//   if (!isMounted) return null;
+
+//   return (
+//     <div className="flex-1 overflow-y-auto bg-[#F4F6F8]" style={{ WebkitOverflowScrolling: 'touch' }}>
+
+//       {/* ── STICKY HEADER WITH DATE PICKER ── */}
+//       <div className="sticky top-0 z-30 bg-white/90 backdrop-blur-md px-5 py-3.5 flex items-center justify-between border-b border-slate-200/60 shadow-sm">
+//         <div>
+//           {/* 🚨 NATIVE DATE PICKER */}
+//           <input 
+//             type="date" 
+//             value={date}
+//             onChange={(e) => setDate(e.target.value)}
+//             className="text-[11px] font-bold tracking-widest uppercase text-slate-500 bg-transparent outline-none cursor-pointer border-b border-slate-200 hover:text-slate-700 transition-colors"
+//           />
+//           <p className="text-[16px] font-extrabold text-slate-800 leading-none truncate max-w-[200px] mt-1">
+//             Daily Ledger
+//           </p>
+//         </div>
+//         <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 bg-[#97C22A]/10 border border-[#97C22A]/20 shrink-0">
+//           <div className="w-1.5 h-1.5 rounded-full animate-pulse bg-[#97C22A]" />
+//           <span className="text-[10px] font-bold text-[#5c7a1a] uppercase tracking-wider">
+//             {date === getTodayIST() ? 'Live' : 'Archived'}
+//           </span>
+//         </div>
+//       </div>
+
+//       <div className="w-full px-4 pt-5 pb-28 space-y-4 max-w-lg mx-auto">
+
+//         {/* ── HERO DASHBOARD CARD ── */}
+//         <div className="bg-[#0A0F1A] rounded-3xl p-6 relative overflow-hidden shadow-xl">
+//           <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-[#97C22A] blur-[70px] opacity-20 pointer-events-none" />
+        
+//           <div className="relative z-10">
+//             <div className="flex justify-between items-end mb-6">
+//               <div>
+//                 <p className="text-[11px] font-bold tracking-widest uppercase text-slate-400 mb-1.5">Total Sales</p>
+//                 <p className="text-3xl font-black text-white leading-none tracking-tight">
+//                   ₹{totalPipeline.toLocaleString('en-IN')}
+//                 </p>
+//               </div>
+//               <div className="text-right">
+//                 <p className="text-[11px] font-bold tracking-widest uppercase text-[#97C22A] mb-1.5">Collected</p>
+//                 <p className="text-xl font-bold text-[#97C22A] leading-none">
+//                   ₹{totalCollection.toLocaleString('en-IN')}
+//                 </p>
+//               </div>
+//             </div>
+
+//             <div className="flex items-center justify-between bg-white/5 rounded-2xl p-3.5 border border-white/10">
+//               <div className="text-center flex-1">
+//                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Visited</p>
+//                 <p className="text-[14px] font-bold text-white leading-none">
+//                   {completedCount} Shops
+//                 </p>
+//               </div>
+//               <div className="w-px h-6 bg-white/10" />
+//               <div className="text-center flex-1">
+//                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Avg Order</p>
+//                 <p className="text-[14px] font-bold text-white leading-none">
+//                   ₹{completedCount > 0 ? Math.round(totalPipeline / completedCount).toLocaleString('en-IN') : 0}
+//                 </p>
+//               </div>
+//             </div>
+
+//             {/* Dynamic Payment Method Row */}
+//             {Object.keys(paymentBreakdown).length > 0 && (
+//               <div className="mt-5">
+//                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2.5">Collection Methods</p>
+//                 <div className="flex overflow-x-auto gap-2.5 pb-1 custom-scrollbar hide-scroll-indicator">
+//                   {Object.entries(paymentBreakdown).map(([method, amount]) => (
+//                     <div key={method} className="bg-white/10 border border-white/10 rounded-xl px-3.5 py-2 shrink-0 flex flex-col justify-center">
+//                       <p className="text-[10px] font-semibold text-slate-300 mb-0.5">{method}</p>
+//                       <p className="text-[13px] font-bold text-white tracking-tight">₹{amount.toLocaleString('en-IN')}</p>
+//                     </div>
+//                   ))}
+//                 </div>
+//               </div>
+//             )}
+//           </div>
+//         </div>
+
+//         {/* ── SHOP LIST ── */}
+//         <div>
+//           <div className="flex items-center justify-between px-2 mb-3">
+//             <h3 className="text-[13px] font-bold tracking-widest uppercase text-slate-500">Chronological Ledger</h3>
+//             <span className="text-[12px] font-bold text-slate-400 bg-slate-200 px-2 py-0.5 rounded-lg">{completedCount} Visits</span>
+//           </div>
+
+//           {isLoading ? (
+//              <div className="bg-white rounded-3xl py-12 flex flex-col items-center text-center border border-slate-200 shadow-sm">
+//                 <div className="w-8 h-8 border-4 border-slate-200 border-t-[#97c22a] rounded-full animate-spin mb-3"></div>
+//                 <p className="text-[13px] font-bold text-slate-800">Fetching records...</p>
+//              </div>
+//           ) : completedCount === 0 ? (
+//             <div className="bg-white rounded-3xl py-12 flex flex-col items-center text-center px-6 border border-slate-200 shadow-sm">
+//               <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mb-4 border border-slate-200">
+//                 <svg className="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+//                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+//                 </svg>
+//               </div>
+//               <p className="text-[15px] font-bold text-slate-800 mb-1">No deals found</p>
+//               <p className="text-[13px] font-medium text-slate-500 leading-relaxed max-w-[250px]">
+//                 You did not log any visits or sales on this date.
+//               </p>
+//             </div>
+//           ) : (
+//             <div className="space-y-3">
+//               {completedDeals.map((shop, idx) => (
+//                 <DealRow key={`completed-${shop.id || idx}`} shop={shop} isCompleted={true} />
+//               ))}
+//             </div>
+//           )}
+//         </div>
+
+//       </div>
+//     </div>
+//   );
+// }
+
+// // ── MOBILE-OPTIMIZED DEAL ROW COMPONENT ──
+// function DealRow({ shop, isCompleted }) {
+//   return (
+//     <div className={`bg-white rounded-3xl p-4 shadow-sm border transition-all ${
+//       isCompleted ? 'border-[#97C22A]/30' : 'border-slate-200/70'
+//     }`}>
+      
+//       <div className="flex justify-between items-start mb-3.5">
+//         <div className="flex items-center gap-3">
+//           <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 border ${
+//             isCompleted ? 'bg-[#97C22A]/10 border-[#97C22A]/20' : 'bg-slate-50 border-slate-200'
+//           }`}>
+//             <svg className="w-5 h-5 text-[#73961b]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+//               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+//             </svg>
+//           </div>
+//           <div>
+//             <h4 className="text-[15px] font-bold leading-tight text-slate-900">
+//               {shop.name}
+//             </h4>
+//             <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Visited at {shop.time}</p>
+//           </div>
+//         </div>
+        
+//         <span className="bg-[#97C22A] text-[#0a0f1c] text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg shrink-0 shadow-sm">
+//           Visited
+//         </span>
+//       </div>
+
+//       <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-slate-100 flex items-center justify-between">
+//         <div>
+//           <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Sales Generated</p>
+//           <p className="text-[15px] font-bold text-slate-800 leading-none">
+//             ₹{shop.orderAmount.toLocaleString('en-IN')}
+//           </p>
+//         </div>
+        
+//         <div className="w-px h-8 bg-slate-200 mx-3" />
+        
+//         <div className="text-right">
+//           <p className="text-[9px] font-bold text-[#5c7a1a] uppercase tracking-widest mb-1 flex items-center justify-end gap-1">
+//             Collected <span className="lowercase font-semibold bg-[#97c22a]/20 px-1 py-0.5 rounded text-[8px] ml-1">{shop.paymentMethod}</span>
+//           </p>
+//           <p className="text-[15px] font-bold text-[#73961b] leading-none">
+//             ₹{shop.collectionAmount.toLocaleString('en-IN')}
+//           </p>
+//         </div>
+//       </div>
+
+//     </div>
+//   );
+// }
+
+
+
 'use client';
+
 import { useState, useEffect } from 'react';
 
-// Force the default date to Indian Standard Time (IST)
+// Return current date in Indian Standard Time: YYYY-MM-DD
 const getTodayIST = () => {
-  const d = new Date();
-  const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
-  return formatter.format(d); // Returns YYYY-MM-DD
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+
+  const values = {};
+  parts.forEach(({ type, value }) => {
+    values[type] = value;
+  });
+
+  return `${values.year}-${values.month}-${values.day}`;
 };
 
 export default function DealsTab() {
   const [isMounted, setIsMounted] = useState(false);
   const [routeData, setRouteData] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  
-  // 🚨 NEW: State for Date and Agent ID
-  const [date, setDate] = useState(getTodayIST());
-  const [agentId, setAgentId] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  // 1. Get the Agent ID on mount
+  const [date, setDate] = useState(getTodayIST());
+
+  // Mount component
   useEffect(() => {
     setIsMounted(true);
-    const savedAgentId = localStorage.getItem('employeeId');
-    if (savedAgentId) setAgentId(savedAgentId);
   }, []);
 
-  // 🚨 2. FETCH LIVE DATA BY DATE AND AGENT
+  // Fetch deals using the authenticated employee session.
+  // Employee ID is resolved securely by the server, not localStorage.
   useEffect(() => {
-    if (!agentId || !date) return;
-    
+    if (!date) return;
+
+    const controller = new AbortController();
+
     const fetchDeals = async () => {
       setIsLoading(true);
+      setLoadError('');
+      setRouteData([]);
+
       try {
-        // Fetch specific to the agent and the selected date!
-        const res = await fetch(`/api/sales/deals?agentId=${agentId}&date=${date}&t=${Date.now()}`);
-        if (res.ok) {
-          const data = await res.json();
-          setRouteData(data);
+        const res = await fetch(
+          `/api/sales/deals?date=${encodeURIComponent(date)}&t=${Date.now()}`,
+          {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store',
+            signal: controller.signal,
+            headers: {
+              'Cache-Control': 'no-cache',
+            },
+          }
+        );
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(
+            data.error || 'Unable to load your sales records.'
+          );
         }
-      } catch (err) {
-        console.error("Failed to load deals", err);
+
+        if (!Array.isArray(data)) {
+          throw new Error('Invalid response received from Deals API.');
+        }
+
+        setRouteData(data);
+
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+
+        console.error('Deals loading error:', error);
+
+        setRouteData([]);
+        setLoadError(error.message || 'Failed to load deals.');
+
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     };
 
     fetchDeals();
-  }, [agentId, date]); // Auto-re-fetches if they change the date!
 
-  // 3. Process the Data
-  const completedDeals = routeData; // Everything fetched is a completed visit
+    return () => {
+      controller.abort();
+    };
+  }, [date, refreshKey]);
+
+  // Calculate dashboard totals
+  const completedDeals = routeData;
+
   const completedCount = completedDeals.length;
-  
-  const totalPipeline = completedDeals.reduce((sum, shop) => sum + (shop.orderAmount || 0), 0);
-  const totalCollection = completedDeals.reduce((sum, shop) => sum + (shop.collectionAmount || 0), 0);
 
-  // Group Payments Dynamically
+  const totalPipeline = completedDeals.reduce(
+    (sum, shop) => sum + (Number(shop.orderAmount) || 0),
+    0
+  );
+
+  const totalCollection = completedDeals.reduce(
+    (sum, shop) => sum + (Number(shop.collectionAmount) || 0),
+    0
+  );
+
+  // Payment method breakdown
   const paymentBreakdown = completedDeals.reduce((acc, shop) => {
-    const amt = shop.collectionAmount || 0;
-    if (amt > 0) {
+    const amount = Number(shop.collectionAmount) || 0;
+
+    if (amount > 0) {
       const method = shop.paymentMethod || 'Unknown';
-      if (!acc[method]) acc[method] = 0;
-      acc[method] += amt;
+
+      if (!acc[method]) {
+        acc[method] = 0;
+      }
+
+      acc[method] += amount;
     }
+
     return acc;
   }, {});
 
   if (!isMounted) return null;
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#F4F6F8]" style={{ WebkitOverflowScrolling: 'touch' }}>
-
-      {/* ── STICKY HEADER WITH DATE PICKER ── */}
+    <div
+      className="flex-1 overflow-y-auto bg-[#F4F6F8]"
+      style={{ WebkitOverflowScrolling: 'touch' }}
+    >
+      {/* STICKY HEADER WITH DATE PICKER */}
       <div className="sticky top-0 z-30 bg-white/90 backdrop-blur-md px-5 py-3.5 flex items-center justify-between border-b border-slate-200/60 shadow-sm">
         <div>
-          {/* 🚨 NATIVE DATE PICKER */}
-          <input 
-            type="date" 
+          <input
+            type="date"
             value={date}
+            max={getTodayIST()}
             onChange={(e) => setDate(e.target.value)}
             className="text-[11px] font-bold tracking-widest uppercase text-slate-500 bg-transparent outline-none cursor-pointer border-b border-slate-200 hover:text-slate-700 transition-colors"
           />
+
           <p className="text-[16px] font-extrabold text-slate-800 leading-none truncate max-w-[200px] mt-1">
             Daily Ledger
           </p>
         </div>
+
         <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 bg-[#97C22A]/10 border border-[#97C22A]/20 shrink-0">
           <div className="w-1.5 h-1.5 rounded-full animate-pulse bg-[#97C22A]" />
+
           <span className="text-[10px] font-bold text-[#5c7a1a] uppercase tracking-wider">
             {date === getTodayIST() ? 'Live' : 'Archived'}
           </span>
@@ -653,20 +961,48 @@ export default function DealsTab() {
 
       <div className="w-full px-4 pt-5 pb-28 space-y-4 max-w-lg mx-auto">
 
-        {/* ── HERO DASHBOARD CARD ── */}
+        {/* ERROR MESSAGE */}
+        {loadError && (
+          <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
+            <p className="text-[13px] font-bold text-red-700">
+              Unable to load deals
+            </p>
+
+            <p className="text-[12px] text-red-600 mt-1">
+              {loadError}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setRefreshKey((value) => value + 1)}
+              className="mt-3 px-4 py-2 bg-red-600 text-white rounded-xl text-[12px] font-bold"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* HERO DASHBOARD CARD */}
         <div className="bg-[#0A0F1A] rounded-3xl p-6 relative overflow-hidden shadow-xl">
           <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-[#97C22A] blur-[70px] opacity-20 pointer-events-none" />
-        
+
           <div className="relative z-10">
             <div className="flex justify-between items-end mb-6">
               <div>
-                <p className="text-[11px] font-bold tracking-widest uppercase text-slate-400 mb-1.5">Total Sales</p>
+                <p className="text-[11px] font-bold tracking-widest uppercase text-slate-400 mb-1.5">
+                  Total Sales
+                </p>
+
                 <p className="text-3xl font-black text-white leading-none tracking-tight">
                   ₹{totalPipeline.toLocaleString('en-IN')}
                 </p>
               </div>
+
               <div className="text-right">
-                <p className="text-[11px] font-bold tracking-widest uppercase text-[#97C22A] mb-1.5">Collected</p>
+                <p className="text-[11px] font-bold tracking-widest uppercase text-[#97C22A] mb-1.5">
+                  Collected
+                </p>
+
                 <p className="text-xl font-bold text-[#97C22A] leading-none">
                   ₹{totalCollection.toLocaleString('en-IN')}
                 </p>
@@ -675,29 +1011,51 @@ export default function DealsTab() {
 
             <div className="flex items-center justify-between bg-white/5 rounded-2xl p-3.5 border border-white/10">
               <div className="text-center flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Visited</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
+                  Visited
+                </p>
+
                 <p className="text-[14px] font-bold text-white leading-none">
                   {completedCount} Shops
                 </p>
               </div>
+
               <div className="w-px h-6 bg-white/10" />
+
               <div className="text-center flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Avg Order</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
+                  Avg Order
+                </p>
+
                 <p className="text-[14px] font-bold text-white leading-none">
-                  ₹{completedCount > 0 ? Math.round(totalPipeline / completedCount).toLocaleString('en-IN') : 0}
+                  ₹
+                  {completedCount > 0
+                    ? Math.round(totalPipeline / completedCount).toLocaleString('en-IN')
+                    : 0}
                 </p>
               </div>
             </div>
 
-            {/* Dynamic Payment Method Row */}
+            {/* PAYMENT BREAKDOWN */}
             {Object.keys(paymentBreakdown).length > 0 && (
               <div className="mt-5">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2.5">Collection Methods</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2.5">
+                  Collection Methods
+                </p>
+
                 <div className="flex overflow-x-auto gap-2.5 pb-1 custom-scrollbar hide-scroll-indicator">
                   {Object.entries(paymentBreakdown).map(([method, amount]) => (
-                    <div key={method} className="bg-white/10 border border-white/10 rounded-xl px-3.5 py-2 shrink-0 flex flex-col justify-center">
-                      <p className="text-[10px] font-semibold text-slate-300 mb-0.5">{method}</p>
-                      <p className="text-[13px] font-bold text-white tracking-tight">₹{amount.toLocaleString('en-IN')}</p>
+                    <div
+                      key={method}
+                      className="bg-white/10 border border-white/10 rounded-xl px-3.5 py-2 shrink-0 flex flex-col justify-center"
+                    >
+                      <p className="text-[10px] font-semibold text-slate-300 mb-0.5">
+                        {method}
+                      </p>
+
+                      <p className="text-[13px] font-bold text-white tracking-tight">
+                        ₹{amount.toLocaleString('en-IN')}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -706,18 +1064,32 @@ export default function DealsTab() {
           </div>
         </div>
 
-        {/* ── SHOP LIST ── */}
+        {/* CHRONOLOGICAL LEDGER */}
         <div>
           <div className="flex items-center justify-between px-2 mb-3">
-            <h3 className="text-[13px] font-bold tracking-widest uppercase text-slate-500">Chronological Ledger</h3>
-            <span className="text-[12px] font-bold text-slate-400 bg-slate-200 px-2 py-0.5 rounded-lg">{completedCount} Visits</span>
+            <h3 className="text-[13px] font-bold tracking-widest uppercase text-slate-500">
+              Chronological Ledger
+            </h3>
+
+            <span className="text-[12px] font-bold text-slate-400 bg-slate-200 px-2 py-0.5 rounded-lg">
+              {completedCount} Visits
+            </span>
           </div>
 
           {isLoading ? (
-             <div className="bg-white rounded-3xl py-12 flex flex-col items-center text-center border border-slate-200 shadow-sm">
-                <div className="w-8 h-8 border-4 border-slate-200 border-t-[#97c22a] rounded-full animate-spin mb-3"></div>
-                <p className="text-[13px] font-bold text-slate-800">Fetching records...</p>
-             </div>
+            <div className="bg-white rounded-3xl py-12 flex flex-col items-center text-center border border-slate-200 shadow-sm">
+              <div className="w-8 h-8 border-4 border-slate-200 border-t-[#97c22a] rounded-full animate-spin mb-3" />
+
+              <p className="text-[13px] font-bold text-slate-800">
+                Fetching records...
+              </p>
+            </div>
+          ) : loadError ? (
+            <div className="bg-white rounded-3xl py-10 text-center border border-slate-200 shadow-sm">
+              <p className="text-[13px] text-slate-500">
+                Your sales records could not be loaded.
+              </p>
+            </div>
           ) : completedCount === 0 ? (
             <div className="bg-white rounded-3xl py-12 flex flex-col items-center text-center px-6 border border-slate-200 shadow-sm">
               <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mb-4 border border-slate-200">
@@ -725,49 +1097,82 @@ export default function DealsTab() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
-              <p className="text-[15px] font-bold text-slate-800 mb-1">No deals found</p>
+
+              <p className="text-[15px] font-bold text-slate-800 mb-1">
+                No deals found
+              </p>
+
               <p className="text-[13px] font-medium text-slate-500 leading-relaxed max-w-[250px]">
                 You did not log any visits or sales on this date.
               </p>
+
+              <button
+                type="button"
+                onClick={() => setRefreshKey((value) => value + 1)}
+                className="mt-4 text-[12px] font-bold text-[#5c7a1a] underline"
+              >
+                Refresh records
+              </button>
             </div>
           ) : (
             <div className="space-y-3">
               {completedDeals.map((shop, idx) => (
-                <DealRow key={`completed-${shop.id || idx}`} shop={shop} isCompleted={true} />
+                <DealRow
+                  key={`completed-${shop.id || idx}`}
+                  shop={shop}
+                  isCompleted={true}
+                />
               ))}
             </div>
           )}
         </div>
-
       </div>
     </div>
   );
 }
 
-// ── MOBILE-OPTIMIZED DEAL ROW COMPONENT ──
+// DEAL ROW COMPONENT
 function DealRow({ shop, isCompleted }) {
+  const orderAmount = Number(shop.orderAmount) || 0;
+  const collectionAmount = Number(shop.collectionAmount) || 0;
+
   return (
-    <div className={`bg-white rounded-3xl p-4 shadow-sm border transition-all ${
-      isCompleted ? 'border-[#97C22A]/30' : 'border-slate-200/70'
-    }`}>
-      
+    <div
+      className={`bg-white rounded-3xl p-4 shadow-sm border transition-all ${
+        isCompleted ? 'border-[#97C22A]/30' : 'border-slate-200/70'
+      }`}
+    >
       <div className="flex justify-between items-start mb-3.5">
-        <div className="flex items-center gap-3">
-          <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 border ${
-            isCompleted ? 'bg-[#97C22A]/10 border-[#97C22A]/20' : 'bg-slate-50 border-slate-200'
-          }`}>
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 border ${
+              isCompleted
+                ? 'bg-[#97C22A]/10 border-[#97C22A]/20'
+                : 'bg-slate-50 border-slate-200'
+            }`}
+          >
             <svg className="w-5 h-5 text-[#73961b]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <div>
-            <h4 className="text-[15px] font-bold leading-tight text-slate-900">
-              {shop.name}
+
+          <div className="min-w-0">
+            <h4 className="text-[15px] font-bold leading-tight text-slate-900 break-words">
+              {shop.name || 'Unknown Shop'}
             </h4>
-            <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Visited at {shop.time}</p>
+
+            <p className="text-[11px] font-semibold text-slate-400 mt-0.5">
+              Visited at {shop.time || 'Unknown Time'}
+            </p>
+
+            {shop.address && shop.address !== 'No Address' && (
+              <p className="text-[10px] text-slate-400 mt-1 line-clamp-2">
+                {shop.address}
+              </p>
+            )}
           </div>
         </div>
-        
+
         <span className="bg-[#97C22A] text-[#0a0f1c] text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg shrink-0 shadow-sm">
           Visited
         </span>
@@ -775,24 +1180,31 @@ function DealRow({ shop, isCompleted }) {
 
       <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-slate-100 flex items-center justify-between">
         <div>
-          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Sales Generated</p>
+          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">
+            Sales Generated
+          </p>
+
           <p className="text-[15px] font-bold text-slate-800 leading-none">
-            ₹{shop.orderAmount.toLocaleString('en-IN')}
+            ₹{orderAmount.toLocaleString('en-IN')}
           </p>
         </div>
-        
+
         <div className="w-px h-8 bg-slate-200 mx-3" />
-        
+
         <div className="text-right">
           <p className="text-[9px] font-bold text-[#5c7a1a] uppercase tracking-widest mb-1 flex items-center justify-end gap-1">
-            Collected <span className="lowercase font-semibold bg-[#97c22a]/20 px-1 py-0.5 rounded text-[8px] ml-1">{shop.paymentMethod}</span>
+            Collected
+
+            <span className="lowercase font-semibold bg-[#97c22a]/20 px-1 py-0.5 rounded text-[8px] ml-1">
+              {shop.paymentMethod || 'None'}
+            </span>
           </p>
+
           <p className="text-[15px] font-bold text-[#73961b] leading-none">
-            ₹{shop.collectionAmount.toLocaleString('en-IN')}
+            ₹{collectionAmount.toLocaleString('en-IN')}
           </p>
         </div>
       </div>
-
     </div>
   );
 }
